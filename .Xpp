@@ -1,0 +1,62 @@
+# AX 2012 R3 – Bank Account Currency Change Validation
+
+## Issue
+
+When attempting to change the currency code of a bank account, AX 2012 R3 displays the following error message:
+
+**Error Message:**
+
+"The bank account is being used by an active Letter of Credits or Letter of Guarantee. The currency code could not be changed."
+
+## Cause
+
+The bank account is associated with an active Letter of Credit (LC) or Letter of Guarantee (LG).
+
+The standard AX validation prevents changing the bank account currency when an active bank document facility exists, even if the user is not changing the currency code.
+
+## Solution
+
+Modify the `validateWrite()` method of the `BankAccountTable` table.
+
+The standard validation checks whether the bank account currency conflicts with an active bank document facility.
+
+To resolve the issue, compare the original currency code with the newly entered currency code. Display the validation error only when the currency code is actually changed.
+
+### Code Changes
+
+**1. Declare the following variables:**
+
+```x++
+CurrencyCode OldCurrency, NewCurrency;
+
+OldCurrency = this.orig().CurrencyCode;
+NewCurrency = this.CurrencyCode;
+```
+
+**2. Update the existing validation block:**
+
+```x++
+if (BankDocumentFacilityAgreement::isBankCurrencyCodeConflicted(
+        this.AccountID,
+        this.CurrencyCode))
+{
+    if (NewCurrency != OldCurrency)
+    {
+        ok = checkFailed("@SYS316254");
+    }
+}
+```
+
+## Expected Result
+
+- Existing bank account records can be updated without unnecessarily triggering the currency validation error.
+- The standard validation error is displayed when the user actually changes the currency code.
+- The existing restriction on changing currency for bank accounts associated with active Letters of Credit or Letters of Guarantee remains intact.
+
+## Technical Details
+
+- **Product:** Microsoft Dynamics AX 2012 R3
+- **Table:** BankAccountTable
+- **Method:** validateWrite()
+- **Area:** Accounts Payable / Bank Management
+- **Related Functionality:** Letters of Credit (LC) and Letters of Guarantee (LG)
